@@ -39,3 +39,11 @@ export function getDB() {
 
   return database;
 }
+
+export function getMongoClient() {
+  if (!client) {
+    throw new Error("MongoDB client is not connected");
+  }
+
+  return client;
+}

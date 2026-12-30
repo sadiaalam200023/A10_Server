@@ -4,7 +4,14 @@ import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./config/auth.js";
 import { databaseMiddleware } from "./middleware/databaseMiddleware.js";
-
+import categoryRoutes from "./routes/categoryRoutes.js";
+import buyerRoutes from "./routes/buyerRoutes.js";
+import listingRoutes from "./routes/listingRoutes.js"
+import paymentRoutes from "./routes/paymentRoutes.js";
+import {
+  createCheckoutSession,
+  handleStripeWebhook,
+} from "./controllers/paymentController.js";
 const app = express();
 
 app.use(
@@ -16,7 +23,12 @@ app.use(
 
 // Better Auth handler must come before express.json().
 app.all("/api/auth/{*any}", toNodeHandler(auth));
-
+// Stripe webhook must receive the raw request body
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  handleStripeWebhook
+);
 app.use(express.json());
 
 app.get("/", (req, res) => {
@@ -25,6 +37,11 @@ app.get("/", (req, res) => {
 
 app.use(databaseMiddleware);
 
-// We will add other module routes here later.
 
+app.use("/api/categories", categoryRoutes);
+
+app.use("/api/listings", listingRoutes);
+
+app.use("/api/buyer", buyerRoutes);
+app.use("/api/payments", paymentRoutes);
 export default app;

@@ -1,6 +1,7 @@
 import { getDB } from "../config/db.js";
 import { ObjectId } from "mongodb";
 
+
 export const getListingById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -66,6 +67,49 @@ export const getListingById = async (req, res) => {
           },
         },
       },
+      {
+        $lookup: {
+          from: "reviews",
+          let: { listingId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $eq: ["$listingId", "$$listingId"],
+                },
+              },
+            },
+            {
+              $lookup: {
+                from: "user",
+                localField: "reviewerId",
+                foreignField: "_id",
+                as: "reviewer",
+              },
+            },
+            {
+              $unwind: {
+                path: "$reviewer",
+                preserveNullAndEmptyArrays: true,
+              },
+            },
+            {
+              $project: {
+                rating: 1,
+                comment: 1,
+                createdAt: 1,
+                reviewerName: "$reviewer.name",
+              },
+            },
+            {
+              $sort: {
+                createdAt: -1,
+              },
+            },
+          ],
+          as: "reviews",
+        },
+      },
     ]).toArray();
 
     if (!listing.length) {
@@ -75,9 +119,22 @@ export const getListingById = async (req, res) => {
       });
     }
 
+    const result = listing[0];
+    const reviews = result.reviews || [];
+
+    const averageRating =
+      reviews.length > 0
+        ? reviews.reduce((total, review) => total + review.rating, 0) /
+          reviews.length
+        : 0;
+
     res.status(200).json({
       success: true,
-      data: listing[0],
+      data: {
+        ...result,
+        averageRating: Number(averageRating.toFixed(1)),
+        totalReviews: reviews.length,
+      },
     });
   } catch (error) {
     console.error("Get listing by ID error:", error);
@@ -88,6 +145,7 @@ export const getListingById = async (req, res) => {
     });
   }
 };
+
 
 
 export const getFeaturedListings = async (req, res) => {

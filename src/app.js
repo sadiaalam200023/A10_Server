@@ -14,6 +14,8 @@ import {
   createCheckoutSession,
   handleStripeWebhook,
 } from "./controllers/paymentController.js";
+import sellerRoutes from "./routes/sellerRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
 const app = express();
 
 app.use(
@@ -40,9 +42,9 @@ app.get("/", (req, res) => {
 app.use(databaseMiddleware);
 
 app.use("/api/categories", categoryRoutes);
-
+app.use("/api/profile", profileRoutes);
 app.use("/api/listings", listingRoutes);
-
+app.use("/api/seller", sellerRoutes);
 app.use("/api/buyer", buyerRoutes);
 app.use("/api/payments", paymentRoutes); app.use("/api/seller-applications", sellerApplicationRoutes); app.use("/api/admin", adminRoutes);
 export default app;

@@ -637,3 +637,397 @@ export const reviewSellerApplication = async (req, res) => {
     });
   }
 };
+
+
+export const getAdminListings = async (req, res) => {
+  try {
+    const authResult = await verifyAdmin(req);
+
+    if (authResult.error) {
+      return res.status(authResult.status).json({
+        message: authResult.error,
+      });
+    }
+
+    const db = getDB();
+    const { status } = req.query;
+
+    const filter = {};
+
+    if (["pending", "active", "rejected", "sold"].includes(status)) {
+      filter.status = status;
+    }
+
+    const listings = await db.collection("listings")
+      .aggregate([
+        { $match: filter },
+        {
+          $lookup: {
+            from: "user",
+            localField: "sellerId",
+            foreignField: "_id",
+            as: "seller",
+          },
+        },
+        {
+          $unwind: {
+            path: "$seller",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        { $sort: { createdAt: -1 } },
+        {
+          $project: {
+            title: 1,
+            description: 1,
+            price: 1,
+            condition: 1,
+            category: 1,
+            images: 1,
+            status: 1,
+            isFeatured: 1,
+            createdAt: 1,
+            sellerId: 1,
+            sellerName: "$seller.name",
+            sellerEmail: "$seller.email",
+          },
+        },
+      ])
+      .toArray();
+
+    return res.status(200).json({
+      success: true,
+      listings,
+    });
+  } catch (error) {
+    console.error("Get admin listings error:", error);
+    return res.status(500).json({
+      message: "Failed to fetch listings.",
+    });
+  }
+};
+
+export const updateListingStatus = async (req, res) => {
+  try {
+    const authResult = await verifyAdmin(req);
+
+    if (authResult.error) {
+      return res.status(authResult.status).json({
+        message: authResult.error,
+      });
+    }
+
+    const { listingId } = req.params;
+    const { status } = req.body;
+
+    if (!ObjectId.isValid(listingId)) {
+      return res.status(400).json({
+        message: "Invalid listing ID.",
+      });
+    }
+
+    if (!["active", "rejected"].includes(status)) {
+      return res.status(400).json({
+        message: "Invalid listing status.",
+      });
+    }
+
+    const db = getDB();
+
+    const result = await db.collection("listings").updateOne(
+      {
+        _id: new ObjectId(listingId),
+        status: "pending",
+      },
+      {
+        $set: {
+          status,
+          reviewedBy: new ObjectId(authResult.session.user.id),
+          reviewedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Pending listing not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Listing ${status} successfully.`,
+    });
+  } catch (error) {
+    console.error("Update listing status error:", error);
+    return res.status(500).json({
+      message: "Failed to update listing status.",
+    });
+  }
+};
+
+export const toggleFeaturedListing = async (req, res) => {
+  try {
+    const authResult = await verifyAdmin(req);
+
+    if (authResult.error) {
+      return res.status(authResult.status).json({
+        message: authResult.error,
+      });
+    }
+
+    const { listingId } = req.params;
+    const { isFeatured } = req.body;
+
+    if (!ObjectId.isValid(listingId)) {
+      return res.status(400).json({
+        message: "Invalid listing ID.",
+      });
+    }
+
+    if (typeof isFeatured !== "boolean") {
+      return res.status(400).json({
+        message: "isFeatured must be true or false.",
+      });
+    }
+
+    const db = getDB();
+
+    const result = await db.collection("listings").updateOne(
+      {
+        _id: new ObjectId(listingId),
+        status: "active",
+      },
+      {
+        $set: {
+          isFeatured,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Active listing not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: isFeatured
+        ? "Listing featured successfully."
+        : "Listing removed from featured listings.",
+    });
+  } catch (error) {
+    console.error("Toggle featured listing error:", error);
+    return res.status(500).json({
+      message: "Failed to update featured listing.",
+    });
+  }
+};
+
+
+
+export const getAdminOrders = async (req, res) => {
+  try {
+    const authResult = await verifyAdmin(req);
+
+    if (authResult.error) {
+      return res.status(authResult.status).json({
+        message: authResult.error,
+      });
+    }
+
+    const db = getDB();
+    const { status, paymentStatus } = req.query;
+
+    const filter = {};
+
+    if (
+      ["pending", "confirmed", "shipped", "delivered", "cancelled"].includes(status)
+    ) {
+      filter.status = status;
+    }
+
+    if (["paid", "unpaid", "refunded"].includes(paymentStatus)) {
+      filter.paymentStatus = paymentStatus;
+    }
+
+    const orders = await db.collection("orders")
+      .aggregate([
+        { $match: filter },
+        {
+          $lookup: {
+            from: "listings",
+            localField: "listingId",
+            foreignField: "_id",
+            as: "listing",
+          },
+        },
+        {
+          $unwind: {
+            path: "$listing",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        {
+          $lookup: {
+            from: "user",
+            localField: "buyerId",
+            foreignField: "_id",
+            as: "buyer",
+          },
+        },
+        {
+          $unwind: {
+            path: "$buyer",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        {
+          $lookup: {
+            from: "user",
+            localField: "sellerId",
+            foreignField: "_id",
+            as: "seller",
+          },
+        },
+        {
+          $unwind: {
+            path: "$seller",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        { $sort: { createdAt: -1 } },
+        {
+          $project: {
+            listingId: 1,
+            buyerId: 1,
+            sellerId: 1,
+            amount: 1,
+            currency: 1,
+            status: 1,
+            paymentStatus: 1,
+            createdAt: 1,
+            checkoutSessionId: 1,
+            transactionId: 1,
+            listingTitle: "$listing.title",
+            buyerName: "$buyer.name",
+            buyerEmail: "$buyer.email",
+            sellerName: "$seller.name",
+            sellerEmail: "$seller.email",
+          },
+        },
+      ])
+      .toArray();
+
+    return res.status(200).json({
+      success: true,
+      orders,
+    });
+  } catch (error) {
+    console.error("Get admin orders error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch orders.",
+    });
+  }
+};
+export const getAdminTransactions = async (req, res) => {
+  try {
+    const authResult = await verifyAdmin(req);
+
+    if (authResult.error) {
+      return res.status(authResult.status).json({
+        message: authResult.error,
+      });
+    }
+
+    const db = getDB();
+    const { status } = req.query;
+
+    const pipeline = [
+      {
+        $lookup: {
+          from: "orders",
+          localField: "orderId",
+          foreignField: "_id",
+          as: "order",
+        },
+      },
+      {
+        $unwind: {
+          path: "$order",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $addFields: {
+          buyerId: { $ifNull: ["$buyerId", "$order.buyerId"] },
+          sellerId: { $ifNull: ["$sellerId", "$order.sellerId"] },
+          paymentStatus: {
+            $ifNull: ["$paymentStatus", "$status"],
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: "user",
+          localField: "buyerId",
+          foreignField: "_id",
+          as: "buyer",
+        },
+      },
+      {
+        $unwind: {
+          path: "$buyer",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $sort: { createdAt: -1 },
+      },
+      {
+        $project: {
+          orderId: 1,
+          transactionId: 1,
+          amount: 1,
+          currency: 1,
+          usdAmount: 1,
+          stripeAmountCents: 1,
+          stripeCurrency: 1,
+          exchangeRate: 1,
+          paymentStatus: 1,
+          createdAt: 1,
+          buyerName: "$buyer.name",
+          buyerEmail: "$buyer.email",
+          orderAmount: "$order.amount",
+          orderCurrency: "$order.currency",
+        },
+      },
+    ];
+
+    if (["paid", "unpaid", "refunded", "failed"].includes(status)) {
+      pipeline.splice(3, 0, {
+        $match: { paymentStatus: status },
+      });
+    }
+
+    const transactions = await db
+      .collection("payments")
+      .aggregate(pipeline)
+      .toArray();
+
+    return res.status(200).json({
+      success: true,
+      transactions,
+    });
+  } catch (error) {
+    console.error("Get admin transactions error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch transactions.",
+    });
+  }
+};

@@ -6,7 +6,11 @@ import {
   getAdminUserDetails,
 getAdminSellers,
 getAdminSellerDetails,
-reviewSellerApplication} from "../controllers/adminController.js";
+reviewSellerApplication,
+getAdminOrders, getAdminTransactions,
+getAdminListings,
+updateListingStatus,
+toggleFeaturedListing,} from "../controllers/adminController.js";
 
 const router = express.Router();
 
@@ -23,5 +27,10 @@ router.patch(
   "/sellers/:applicationId/review",
   reviewSellerApplication
 );
+router.get("/listings", getAdminListings);
+router.patch("/listings/:listingId/status", updateListingStatus);
+router.patch("/listings/:listingId/feature", toggleFeaturedListing);
+router.get("/transactions", getAdminTransactions);
+router.get("/orders", getAdminOrders);
 export default router;
 

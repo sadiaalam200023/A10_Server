@@ -5,9 +5,11 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./config/auth.js";
 import { databaseMiddleware } from "./middleware/databaseMiddleware.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
-import buyerRoutes from "./routes/buyerRoutes.js";
+import buyerRoutes from "./routes/buyerRoutes.js"; 
+import adminRoutes from "./routes/adminRoutes.js";
 import listingRoutes from "./routes/listingRoutes.js"
 import paymentRoutes from "./routes/paymentRoutes.js";
+import sellerApplicationRoutes from "./routes/sellerApplicationRoutes.js";
 import {
   createCheckoutSession,
   handleStripeWebhook,
@@ -37,11 +39,10 @@ app.get("/", (req, res) => {
 
 app.use(databaseMiddleware);
 
-
 app.use("/api/categories", categoryRoutes);
 
 app.use("/api/listings", listingRoutes);
 
 app.use("/api/buyer", buyerRoutes);
-app.use("/api/payments", paymentRoutes);
+app.use("/api/payments", paymentRoutes); app.use("/api/seller-applications", sellerApplicationRoutes); app.use("/api/admin", adminRoutes);
 export default app;
